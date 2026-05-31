@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROADSoS — Demo</title>
+<style>
+  :root {
+    --red:    #e74c3c; --orange: #e67e22; --yellow: #f1c40f;
+    --green:  #27ae60; --blue:   #2980b9; --dark:   #1a1a2e;
+    --gray:   #95a5a6; --light:  #ecf0f1; --white:  #ffffff;
+    --card:   #ffffff; --border: #dde3ec;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+         background: #f4f6fb; color: var(--dark); font-size: 14px; }
+
+  header { background: var(--dark); color: white; padding: 14px 24px;
+            display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 18px; font-weight: 600; }
+  header span { font-size: 12px; opacity: .6; }
+  .badge { background: var(--red); color: white; font-size: 11px;
+           padding: 2px 8px; border-radius: 12px; font-weight: 600; }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px;
+          display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 720px) { main { grid-template-columns: 1fr; } }
+
+  .card { background: var(--card); border: 1px solid var(--border);
+          border-radius: 12px; padding: 20px; }
+  .card h2 { font-size: 14px; font-weight: 600; margin-bottom: 14px;
+              display: flex; align-items: center; gap: 8px; }
+  .card h2 .ico { font-size: 18px; }
+
+  /* G-force meter */
+  .g-bar-wrap { background: #eee; border-radius: 6px; height: 12px;
+                overflow: hidden; margin: 8px 0; }
+  .g-bar { height: 100%; border-radius: 6px; transition: width .15s, background .15s; }
+  .g-value { font-size: 28px; font-weight: 700; color: var(--dark); }
+  .g-label { font-size: 12px; color: var(--gray); }
+
+  /* Timer ring */
+  .timer-ring { position: relative; width: 120px; height: 120px; margin: 0 auto 12px; }
+  .timer-ring svg { transform: rotate(-90deg); }
+  .timer-ring circle { fill: none; stroke-width: 8; }
+  .timer-ring .bg  { stroke: #eee; }
+  .timer-ring .fg  { stroke: var(--red); stroke-linecap: round;
+                     stroke-dasharray: 339.3; transition: stroke-dashoffset .8s linear; }
+  .timer-label { position: absolute; inset: 0; display: flex;
+                 flex-direction: column; align-items: center; justify-content: center; }
+  .timer-elapsed { font-size: 22px; font-weight: 700; }
+  .timer-remain  { font-size: 11px; color: var(--gray); }
+
+  /* Triage */
+  .q-text { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .q-hint { font-size: 12px; color: var(--gray); margin-bottom: 12px; }
+  .option-btn { display: flex; align-items: center; gap: 10px;
+                width: 100%; text-align: left; padding: 10px 14px;
+                margin-bottom: 8px; border: 1.5px solid var(--border);
+                border-radius: 8px; background: white; cursor: pointer;
+                font-size: 13px; transition: border-color .15s, background .15s; }
+  .option-btn:hover { border-color: var(--blue); background: #f0f6ff; }
+  .option-btn .oi { font-size: 18px; }
+  .progress-bar { height: 6px; background: #eee; border-radius: 3px; margin-bottom: 14px; }
+  .progress-fill { height: 100%; border-radius: 3px; background: var(--blue);
+                   transition: width .3s; }
+
+  /* First aid */
+  .scenario-chip { display: inline-flex; align-items: center; gap: 6px;
+                   padding: 6px 12px; border-radius: 20px; font-size: 12px;
+                   font-weight: 600; cursor: pointer; margin: 4px;
+                   border: 1px solid var(--border); background: white; }
+  .scenario-chip:hover { background: var(--light); }
+  .step-item { display: flex; gap: 12px; padding: 10px 0;
+               border-bottom: 1px solid var(--border); }
+  .step-num { min-width: 26px; height: 26px; border-radius: 50%;
+              background: var(--dark); color: white; font-size: 12px;
+              font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .step-action { font-weight: 600; font-size: 13px; }
+  .step-detail { font-size: 12px; color: #555; margin-top: 2px; }
+  .step-dur { font-size: 11px; color: var(--blue); margin-top: 2px; }
+  .do-first { background: #fff3f3; border-left: 3px solid var(--red);
+              padding: 10px 14px; border-radius: 0 8px 8px 0; margin-bottom: 14px;
+              font-size: 13px; font-weight: 600; color: var(--red); }
+  .dont-item { font-size: 12px; color: #c0392b; padding: 4px 0; }
+  .dont-item::before { content: "✗  "; font-weight: 700; }
+
+  /* Severity */
+  .sev-badge { display: inline-block; padding: 4px 14px; border-radius: 20px;
+               font-size: 12px; font-weight: 700; text-transform: uppercase; }
+  .sev-red    { background: #fde8e8; color: var(--red); }
+  .sev-orange { background: #fdebd0; color: var(--orange); }
+  .sev-yellow { background: #fef9e7; color: #c7a300; }
+
+  /* Voice */
+  .voice-btn { background: var(--red); color: white; border: none;
+               border-radius: 50%; width: 56px; height: 56px; font-size: 22px;
+               cursor: pointer; display: flex; align-items: center; justify-content: center;
+               box-shadow: 0 2px 8px rgba(231,76,60,.35); transition: transform .1s; }
+  .voice-btn:active { transform: scale(.93); }
+  .voice-btn.listening { animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{box-shadow:0 2px 8px rgba(231,76,60,.35)}
+                     50%{box-shadow:0 2px 20px rgba(231,76,60,.7)} }
+
+  /* Milestone toast */
+  #toast { position: fixed; bottom: 20px; right: 20px; max-width: 300px;
+           background: white; border-left: 4px solid var(--red); border-radius: 8px;
+           box-shadow: 0 4px 16px rgba(0,0,0,.15); padding: 12px 16px;
+           font-size: 13px; display: none; z-index: 999; }
+  #toast.show { display: block; animation: slideIn .3s ease; }
+  @keyframes slideIn { from{transform:translateX(110%)} to{transform:translateX(0)} }
+
+  button.primary { background: var(--dark); color: white; border: none;
+                   border-radius: 8px; padding: 10px 20px; cursor: pointer;
+                   font-size: 13px; font-weight: 600; transition: opacity .15s; }
+  button.primary:hover { opacity: .85; }
+  button.danger  { background: var(--red); color: white; border: none;
+                   border-radius: 8px; padding: 10px 20px; cursor: pointer;
+                   font-size: 13px; font-weight: 600; }
+
+  input[type=range] { width: 100%; accent-color: var(--red); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .label { font-size: 12px; color: var(--gray); margin-bottom: 4px; }
+  .mt { margin-top: 14px; }
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 8px;
+         border-radius: 4px; text-transform: uppercase; }
+  .tag-critical { background: #fde8e8; color: var(--red); }
+  .tag-high     { background: #fdebd0; color: var(--orange); }
+  .tag-medium   { background: #fef9e7; color: #c7a300; }
+  .log { font-size: 11px; color: var(--gray); margin-top: 8px;
+         max-height: 60px; overflow-y: auto; }
+  #session-id { font-size: 11px; color: var(--gray); }
+</style>
+</head>
+<body>
+
+<header>
+  <span style="font-size:22px">🚨</span>
+  <h1>ROADSoS</h1>
+  <span>Emergency Response Platform — Demo</span>
+  <span id="session-id" style="margin-left:auto"></span>
+</header>
+
+<main>
+
+  <!-- ── Crash Detection ─────────────────────────────────────── -->
+  <div class="card">
+    <h2><span class="ico">📡</span> Crash Detection</h2>
+
+    <div class="label">Simulated G-force (drag to test crash detection)</div>
+    <input type="range" id="g-slider" min="0" max="12" step="0.1" value="1">
+    <div class="row mt">
+      <div>
+        <div class="g-value" id="g-val">1.0G</div>
+        <div class="g-label">Current G-force</div>
+      </div>
+      <div style="flex:1">
+        <div class="g-bar-wrap">
+          <div class="g-bar" id="g-bar" style="width:8%;background:#27ae60"></div>
+        </div>
+        <div class="g-label" id="g-status">Normal driving</div>
+      </div>
+    </div>
+    <div class="row mt" style="gap:8px">
+      <button class="primary" id="start-stream">▶ Start stream</button>
+      <button class="danger"  id="recal-btn">↺ Recalibrate</button>
+    </div>
+    <div class="log" id="crash-log">Waiting for stream…</div>
+  </div>
+
+  <!-- ── Golden Hour Timer ─────────────────────────────────────── -->
+  <div class="card">
+    <h2><span class="ico">⏱️</span> Golden Hour Timer</h2>
+
+    <div class="timer-ring">
+      <svg width="120" height="120" viewBox="0 0 120 120">
+        <circle class="bg" cx="60" cy="60" r="54"/>
+        <circle class="fg" id="timer-arc" cx="60" cy="60" r="54"
+                stroke-dashoffset="339.3"/>
+      </svg>
+      <div class="timer-label">
+        <div class="timer-elapsed" id="timer-elapsed">00:00</div>
+        <div class="timer-remain"  id="timer-remain">60:00 left</div>
+      </div>
+    </div>
+
+    <div class="row" style="justify-content:center; gap:10px">
+      <button class="danger"  id="sos-btn">🚨 Trigger SOS</button>
+      <button class="primary" id="cancel-btn">✕ Cancel</button>
+    </div>
+    <div class="log" id="milestone-log">No milestones yet.</div>
+  </div>
+
+  <!-- ── Voice Trigger ─────────────────────────────────────────── -->
+  <div class="card">
+    <h2><span class="ico">🎙️</span> Voice Trigger</h2>
+    <p style="font-size:12px;color:var(--gray);margin-bottom:14px">
+      Say or type an SOS keyword. Browser sends transcript to backend for detection.
+    </p>
+    <div class="row" style="gap:12px;margin-bottom:12px">
+      <button class="voice-btn" id="voice-btn" title="Hold to speak">🎙️</button>
+      <div style="flex:1">
+        <input id="transcript-input" type="text"
+               placeholder="Type: 'help' or 'sos' or 'accident'…"
+               style="width:100%;padding:9px 12px;border:1px solid var(--border);
+                      border-radius:8px;font-size:13px">
+      </div>
+      <button class="primary" id="send-transcript">Send</button>
+    </div>
+    <div id="voice-result" style="font-size:13px;color:var(--gray)">Waiting…</div>
+    <div class="mt">
+      <div class="label">Supported keywords (EN)</div>
+      <div>
+        <span class="scenario-chip">sos</span>
+        <span class="scenario-chip">help</span>
+        <span class="scenario-chip">accident</span>
+        <span class="scenario-chip">emergency</span>
+        <span class="scenario-chip">mayday</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Triage Assessment ──────────────────────────────────────── -->
+  <div class="card" id="triage-card">
+    <h2><span class="ico">🩺</span> Triage Assessment</h2>
+    <div id="triage-start">
+      <p style="font-size:12px;color:var(--gray);margin-bottom:12px">
+        7-question assessment. Takes &lt; 60 seconds. Maps injuries to services.
+      </p>
+      <button class="primary" id="begin-triage">Begin triage ↗</button>
+    </div>
+    <div id="triage-body" style="display:none">
+      <div class="progress-bar"><div class="progress-fill" id="tprog" style="width:0%"></div></div>
+      <div class="q-text" id="q-text"></div>
+      <div class="q-hint" id="q-hint"></div>
+      <div id="q-options"></div>
+    </div>
+    <div id="triage-result" style="display:none"></div>
+  </div>
+
+  <!-- ── First Aid Guide ───────────────────────────────────────── -->
+  <div class="card" style="grid-column: 1 / -1">
+    <h2><span class="ico">🩹</span> First Aid Guide</h2>
+    <div id="fa-chips"></div>
+    <div id="fa-guide" class="mt"></div>
+  </div>
+
+  <!-- ── Nearby Services ───────────────────────────────────────── -->
+  <div class="card" style="grid-column: 1 / -1">
+    <h2><span class="ico">📍</span> Nearby Emergency Services</h2>
+    <p style="font-size:12px;color:var(--gray);margin-bottom:14px">Powered by OpenStreetMap / Overpass API — free, no API key, works globally.</p>
+    <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:14px">
+      <div><div class="label">Latitude</div><input id="ns-lat" type="number" step="0.0001" value="28.6139" style="width:130px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px"></div>
+      <div><div class="label">Longitude</div><input id="ns-lng" type="number" step="0.0001" value="77.2090" style="width:130px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px"></div>
+      <div><div class="label">Radius (m)</div><input id="ns-radius" type="number" value="3000" min="500" max="20000" style="width:100px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px"></div>
+      <div style="display:flex;align-items:flex-end"><button class="primary" id="ns-search">🔍 Search</button></div>
+      <div style="display:flex;align-items:flex-end"><button class="primary" id="ns-gps" style="background:#27ae60">📡 Use my location</button></div>
+    </div>
+    <div id="ns-loading" style="display:none;font-size:13px;color:var(--gray)">Querying Overpass API…</div>
+    <div id="ns-results"></div>
+  </div>
+
+  <!-- ── Emergency Numbers ─────────────────────────────────────── -->
+  <div class="card">
+    <h2><span class="ico">📞</span> Emergency Numbers</h2>
+    <div class="row" style="gap:10px;margin-bottom:14px">
+      <select id="en-select" style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;background:white"><option value="">Select country…</option></select>
+      <button class="primary" id="en-locale">📱 Auto-detect</button>
+    </div>
+    <div id="en-result"></div>
+  </div>
+
+  <!-- ── Module Status ─────────────────────────────────────────── -->
+  <div class="card">
+    <h2><span class="ico">✅</span> Backend Module Status</h2>
+    <div id="module-status" style="font-size:13px"></div>
+  </div>
+
+</main>
+
+<!-- Milestone toast -->
+<div id="toast">
+  <div id="toast-msg"></div>
+</div>
+
+<script>
+// ── Session ─────────────────────────────────────────────────────────────────
+const SESSION = 'demo_' + Math.random().toString(36).slice(2, 8);
+document.getElementById('session-id').textContent = 'Session: ' + SESSION;
+const BASE = window.location.origin;
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+async function api(method, path, body) {
+  const res = await fetch(BASE + path, {
+    method, headers: {'Content-Type':'application/json'},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return res.json();
+}
+
+function toast(msg, urgency) {
+  const el = document.getElementById('toast');
+  const colors = {info:'#27ae60', warning:'#e67e22', danger:'#e74c3c', critical:'#c0392b'};
+  el.style.borderLeftColor = colors[urgency] || colors.critical;
+  document.getElementById('toast-msg').textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 5000);
+}
+
+// ── Crash Detection ──────────────────────────────────────────────────────────
+const slider = document.getElementById('g-slider');
+const gVal   = document.getElementById('g-val');
+const gBar   = document.getElementById('g-bar');
+const gStat  = document.getElementById('g-status');
+const cLog   = document.getElementById('crash-log');
+
+let streamInterval = null;
+let streaming = false;
+
+function gColor(g) {
+  if (g > 6) return '#e74c3c';
+  if (g > 3) return '#e67e22';
+  if (g > 1.5) return '#f1c40f';
+  return '#27ae60';
+}
+function gLabel(g) {
+  if (g > 6)   return '🚨 CRITICAL CRASH';
+  if (g > 3)   return '⚠️ Crash threshold reached';
+  if (g > 1.5) return '⚡ Hard braking / bump';
+  return '✅ Normal driving';
+}
+
+slider.addEventListener('input', () => {
+  const g = parseFloat(slider.value);
+  gVal.textContent = g.toFixed(1) + 'G';
+  gBar.style.width = Math.min(100, g / 12 * 100) + '%';
+  gBar.style.background = gColor(g);
+  gStat.textContent = gLabel(g);
+});
+
+document.getElementById('start-stream').addEventListener('click', function() {
+  if (streaming) {
+    clearInterval(streamInterval);
+    streaming = false;
+    this.textContent = '▶ Start stream';
+    return;
+  }
+  streaming = true;
+  this.textContent = '⏹ Stop stream';
+  cLog.textContent = 'Streaming…';
+
+  streamInterval = setInterval(async () => {
+    const g = parseFloat(slider.value);
+    const rad = Math.random() * 0.3;
+    const result = await api('POST', '/api/crash/reading', {
+      session_id: SESSION,
+      x: g * 9.81 * (0.9 + rad), y: 0.3, z: 9.81,
+    });
+    if (result.crash_detected) {
+      toast('🚨 Crash detected! Severity: ' + result.severity.toUpperCase(), 'critical');
+      cLog.textContent = '🚨 CRASH — severity:' + result.severity + ' conf:' + result.confidence + '%';
+    } else if (result.calibrating) {
+      cLog.textContent = 'Calibrating… ' + Math.round(result.calibration_progress * 100) + '%';
+    } else {
+      cLog.textContent = 'G:' + (result.current_g||0).toFixed(2) + '  delta:' + (result.delta_g||0).toFixed(2) + '  z:' + (result.z_score||0).toFixed(1);
+    }
+  }, 200);
+});
+
+document.getElementById('recal-btn').addEventListener('click', async () => {
+  await api('POST', '/api/crash/reading', {session_id:SESSION, x:0,y:0,z:9.81});
+  cLog.textContent = 'Recalibrating — send readings…';
+});
+
+// ── Golden Hour Timer ────────────────────────────────────────────────────────
+const arc    = document.getElementById('timer-arc');
+const elEl   = document.getElementById('timer-elapsed');
+const remEl  = document.getElementById('timer-remain');
+const mLog   = document.getElementById('milestone-log');
+let timerInt = null;
+const CIRC   = 339.3;
+
+function updateRing(pct) {
+  arc.style.strokeDashoffset = CIRC * (1 - pct / 100);
+  const hue = Math.max(0, 120 - pct * 1.2);
+  arc.style.stroke = `hsl(${hue},70%,45%)`;
+}
+
+async function pollTimer() {
+  const s = await api('GET', `/api/timer/${SESSION}`);
+  if (s.error) return;
+  elEl.textContent = s.elapsed_formatted;
+  remEl.textContent = s.remaining_formatted + ' left';
+  updateRing(s.pct_elapsed);
+  if (s.due_milestones && s.due_milestones.length) {
+    s.due_milestones.forEach(m => {
+      toast('⏱ ' + m.time_label + ' — ' + m.message, m.urgency);
+      mLog.textContent = m.time_label + ': ' + m.message;
+    });
+  }
+  if (s.state === 'cancelled') {
+    clearInterval(timerInt); timerInt = null;
+    elEl.textContent = 'Cancelled'; arc.style.stroke = '#95a5a6';
+  }
+}
+
+document.getElementById('sos-btn').addEventListener('click', async () => {
+  const r = await api('POST', '/api/sos/trigger', {
+    session_id: SESSION,
+    location: {lat:28.6139, lng:77.2090, accuracy:15},
+    triggered_by: 'manual',
+  });
+  toast('SOS activated! ' + r.message, 'critical');
+  if (timerInt) clearInterval(timerInt);
+  timerInt = setInterval(pollTimer, 1000);
+  beginTriage();
+});
+
+document.getElementById('cancel-btn').addEventListener('click', async () => {
+  await api('POST', `/api/sos/cancel/${SESSION}`);
+  clearInterval(timerInt); timerInt = null;
+  elEl.textContent = 'Cancelled';
+  arc.style.stroke = '#95a5a6';
+  remEl.textContent = 'False alarm';
+});
+
+// ── Voice Trigger ────────────────────────────────────────────────────────────
+const vResult = document.getElementById('voice-result');
+
+async function sendTranscript(text) {
+  if (!text.trim()) return;
+  const r = await api('POST', '/api/voice/transcript', {
+    session_id: SESSION, transcript: text, language: 'en-US',
+  });
+  if (r.triggered) {
+    vResult.innerHTML = `<span style="color:#e74c3c;font-weight:700">🚨 SOS keyword detected: "${r.keyword_found}"</span>`;
+    toast('Voice SOS activated via: "' + r.keyword_found + '"', 'critical');
+    if (!timerInt) timerInt = setInterval(pollTimer, 1000);
+  } else {
+    vResult.textContent = 'No keyword in: "' + text + '"';
+  }
+}
+
+document.getElementById('send-transcript').addEventListener('click', () => {
+  sendTranscript(document.getElementById('transcript-input').value);
+});
+document.getElementById('transcript-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') sendTranscript(e.target.value);
+});
+
+// Web Speech API
+const voiceBtn = document.getElementById('voice-btn');
+let recognising = false;
+if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+  const SRClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const sr = new SRClass();
+  sr.lang = 'en-US'; sr.continuous = false; sr.interimResults = false;
+  sr.onresult = e => {
+    const t = e.results[0][0].transcript;
+    document.getElementById('transcript-input').value = t;
+    sendTranscript(t);
+  };
+  sr.onend = () => { recognising = false; voiceBtn.classList.remove('listening'); };
+  voiceBtn.addEventListener('click', () => {
+    if (recognising) { sr.stop(); return; }
+    sr.start(); recognising = true; voiceBtn.classList.add('listening');
+  });
+} else {
+  voiceBtn.title = 'Web Speech API not supported in this browser';
+}
+
+// ── Triage ───────────────────────────────────────────────────────────────────
+let currentQId = null;
+
+async function beginTriage() {
+  document.getElementById('triage-start').style.display = 'none';
+  document.getElementById('triage-body').style.display  = 'block';
+  document.getElementById('triage-result').style.display = 'none';
+  const r = await api('GET', `/api/triage/start/${SESSION}`);
+  renderQuestion(r.current_question, 0);
+}
+
+function renderQuestion(q, pct) {
+  currentQId = q.id;
+  document.getElementById('tprog').style.width = (pct * 100) + '%';
+  document.getElementById('q-text').textContent = q.text;
+  document.getElementById('q-hint').textContent = q.hint;
+  const opts = document.getElementById('q-options');
+  opts.innerHTML = '';
+  q.options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.innerHTML = `<span class="oi">${opt.icon}</span> ${opt.label}`;
+    btn.onclick = () => submitAnswer(opt.value);
+    opts.appendChild(btn);
+  });
+}
+
+async function submitAnswer(answer) {
+  const r = await api('POST', '/api/triage/answer', {
+    session_id: SESSION, question_id: currentQId, answer,
+  });
+  if (r.status === 'complete') {
+    renderTriageResult(r);
+  } else if (r.next_question) {
+    renderQuestion(r.next_question, r.progress || 0);
+  }
+}
+
+function renderTriageResult(r) {
+  document.getElementById('triage-body').style.display   = 'none';
+  document.getElementById('triage-result').style.display = 'block';
+  const sevClass = {IMMEDIATE:'sev-red', DELAYED:'sev-orange', MINOR:'sev-yellow'};
+  const html = `
+    <div style="margin-bottom:12px">
+      <span class="sev-badge ${sevClass[r.severity_level] || 'sev-yellow'}">
+        ${r.severity_level}
+      </span>
+      <span style="font-size:12px;color:var(--gray);margin-left:8px">Score: ${r.score}</span>
+    </div>
+    <p style="font-size:13px;margin-bottom:10px">${r.message}</p>
+    <div class="label">Call first:</div>
+    <div style="font-size:16px;font-weight:700;color:var(--red);margin-bottom:10px">
+      📞 ${r.call_first.toUpperCase()}
+    </div>
+    <div class="label">Services (priority order):</div>
+    ${(r.service_priorities||[]).map(s=>`
+      <div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)">
+        <span style="background:${s.priority===1?'var(--red)':'var(--blue)'};color:white;
+              border-radius:4px;padding:1px 7px;font-size:11px;font-weight:700">P${s.priority}</span>
+        <span style="font-weight:600;text-transform:capitalize">${s.type.replace(/_/g,' ')}</span>
+        <span style="font-size:11px;color:var(--gray)">${s.reason}</span>
+      </div>
+    `).join('')}
+    <button class="primary" style="margin-top:12px" onclick="loadFirstAid('${(r.first_aid_scenarios||['general_accident'])[0]}')">
+      🩹 Open first aid guide →
+    </button>
+  `;
+  document.getElementById('triage-result').innerHTML = html;
+  loadFirstAid((r.first_aid_scenarios||['general_accident'])[0]);
+}
+
+document.getElementById('begin-triage').addEventListener('click', beginTriage);
+
+// ── First Aid Guide ──────────────────────────────────────────────────────────
+async function loadScenarioChips() {
+  const scenarios = await api('GET', '/api/firstaid/scenarios');
+  const urgClass = {critical:'tag-critical', high:'tag-high', medium:'tag-medium'};
+  document.getElementById('fa-chips').innerHTML = scenarios.map(s => `
+    <span class="scenario-chip" onclick="loadFirstAid('${s.id}')">
+      ${s.icon} ${s.title}
+      <span class="tag ${urgClass[s.urgency]||'tag-medium'}">${s.urgency}</span>
+    </span>
+  `).join('');
+}
+
+async function loadFirstAid(id) {
+  const g = await api('GET', `/api/firstaid/${id}`);
+  if (g.detail) { document.getElementById('fa-guide').innerHTML = '<p style="color:red">Not found.</p>'; return; }
+  document.getElementById('fa-guide').innerHTML = `
+    <div class="do-first">${g.do_first}</div>
+    ${g.steps.map(s => `
+      <div class="step-item">
+        <div class="step-num">${s.step}</div>
+        <div>
+          <div class="step-action">${s.action}</div>
+          <div class="step-detail">${s.detail}</div>
+          <div class="step-dur">⏱ ${s.duration}</div>
+        </div>
+      </div>
+    `).join('')}
+    <div style="margin-top:14px">
+      <div class="label" style="font-weight:700;color:var(--red)">⚠️ DO NOT:</div>
+      ${g.dont.map(d=>`<div class="dont-item">${d}</div>`).join('')}
+    </div>
+  `;
+  document.getElementById('fa-guide').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+// ── Nearby Services ─────────────────────────────────────────────────────────
+async function searchNearby() {
+  const lat = parseFloat(document.getElementById('ns-lat').value);
+  const lng = parseFloat(document.getElementById('ns-lng').value);
+  const radius = parseInt(document.getElementById('ns-radius').value);
+  document.getElementById('ns-loading').style.display = 'block';
+  document.getElementById('ns-results').innerHTML = '';
+  const result = await api('POST', '/api/nearby/search', {lat, lng, radius_m: radius});
+  document.getElementById('ns-loading').style.display = 'none';
+
+  if (result.error) {
+    document.getElementById('ns-results').innerHTML =
+      '<p style="color:var(--red);font-size:13px">⚠ ' + result.error +
+      ' — Overpass API may be unreachable. Check internet connection.</p>';
+    return;
+  }
+  if (result.total_found === 0) {
+    document.getElementById('ns-results').innerHTML =
+      '<p style="color:var(--gray);font-size:13px">No services found within ' + radius + 'm. Try increasing radius.</p>';
+    return;
+  }
+
+  const catOrder = ['hospital','ambulance','police','fire_station','pharmacy','towing'];
+  const catLabel = {hospital:'🏥 Hospitals',ambulance:'🚑 Ambulance',police:'🚔 Police',
+                    fire_station:'🚒 Fire',pharmacy:'💊 Pharmacy',towing:'🔧 Towing'};
+  let html = `<p style="font-size:12px;color:var(--gray);margin-bottom:12px">Found ${result.total_found} services within ${radius}m</p>`;
+  for (const cat of catOrder) {
+    const items = (result.by_category[cat] || []);
+    if (!items.length) continue;
+    html += `<div style="font-weight:700;font-size:13px;margin:12px 0 6px">${catLabel[cat]||cat}</div>`;
+    items.slice(0,3).forEach(s => {
+      html += `
+        <div style="display:flex;gap:12px;align-items:flex-start;padding:10px;
+                    border:1px solid var(--border);border-radius:8px;margin-bottom:6px;background:white">
+          <div style="font-size:22px">${s.icon}</div>
+          <div style="flex:1">
+            <div style="font-weight:600;font-size:13px">${s.name}</div>
+            <div style="font-size:11px;color:var(--gray)">${s.address}</div>
+            ${s.phone ? `<div style="font-size:12px;color:var(--blue)">📞 <a href="tel:${s.phone}">${s.phone}</a></div>` : ''}
+          </div>
+          <div style="text-align:right;min-width:70px">
+            <div style="font-size:13px;font-weight:700">${s.distance_m < 1000 ? s.distance_m+'m' : (s.distance_km)+'km'}</div>
+            <div style="font-size:11px;color:var(--gray)">~${s.eta_minutes} min</div>
+          </div>
+        </div>`;
+    });
+  }
+  document.getElementById('ns-results').innerHTML = html;
+}
+
+document.getElementById('ns-search').addEventListener('click', searchNearby);
+document.getElementById('ns-gps').addEventListener('click', () => {
+  if (!navigator.geolocation) { alert('Geolocation not supported'); return; }
+  navigator.geolocation.getCurrentPosition(pos => {
+    document.getElementById('ns-lat').value = pos.coords.latitude.toFixed(4);
+    document.getElementById('ns-lng').value = pos.coords.longitude.toFixed(4);
+    searchNearby();
+  }, err => alert('Location error: ' + err.message));
+});
+
+// ── Emergency Numbers ────────────────────────────────────────────────────────
+async function loadEmergencyNumbers(cc) {
+  const r = await api('GET', `/api/emergency-numbers/${cc}`);
+  const div = document.getElementById('en-result');
+  if (r.error) { div.innerHTML = '<p style="color:red">Not found</p>'; return; }
+  div.innerHTML = `
+    <div style="font-size:15px;font-weight:700;margin-bottom:10px">${r.country_name}</div>
+    ${r.contacts.map(c => `
+      <a href="tel:${c.number}" style="display:flex;align-items:center;gap:12px;
+         padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;
+         margin-bottom:6px;background:white;text-decoration:none;color:inherit">
+        <span style="font-size:20px">${c.icon}</span>
+        <span style="flex:1;font-size:13px;font-weight:600">${c.label}</span>
+        <span style="font-size:20px;font-weight:800;color:var(--red)">${c.number}</span>
+      </a>
+    `).join('')}
+    ${r.notes ? `<p style="font-size:11px;color:var(--gray);margin-top:8px">${r.notes}</p>` : ''}
+  `;
+}
+
+async function populateCountrySelect() {
+  const countries = await api('GET', '/api/emergency-numbers');
+  const sel = document.getElementById('en-select');
+  countries.sort((a,b)=>a.name.localeCompare(b.name)).forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.code; opt.textContent = c.name;
+    sel.appendChild(opt);
+  });
+}
+document.getElementById('en-select').addEventListener('change', e => {
+  if (e.target.value) loadEmergencyNumbers(e.target.value);
+});
+document.getElementById('en-locale').addEventListener('click', async () => {
+  const locale = navigator.language || 'en-IN';
+  const r = await api('GET', `/api/emergency-numbers/locale/${locale}`);
+  document.getElementById('en-result').innerHTML = '';
+  const sel = document.getElementById('en-select');
+  sel.value = r.country_code;
+  await loadEmergencyNumbers(r.country_code);
+});
+
+// ── Module status check ───────────────────────────────────────────────────────
+async function checkStatus() {
+  try {
+    const r = await api('GET', '/health');
+    const div = document.getElementById('module-status');
+    div.innerHTML = r.modules.map(m => `
+      <div style="display:flex;align-items:center;gap:8px;padding:5px 0;
+                  border-bottom:1px solid var(--border)">
+        <span style="color:#27ae60;font-size:14px">✓</span>
+        <span style="font-size:13px;text-transform:capitalize">${m.replace(/_/g,' ')}</span>
+      </div>
+    `).join('') + `<p style="font-size:11px;color:var(--gray);margin-top:8px">All ${r.modules.length} modules online</p>`;
+  } catch(e) {
+    document.getElementById('module-status').innerHTML =
+      '<p style="color:var(--red)">Backend offline</p>';
+  }
+}
+
+// Init
+loadScenarioChips();
+loadFirstAid('general_accident');
+populateCountrySelect();
+checkStatus();
+// Auto-detect emergency numbers on load
+(async () => {
+  const locale = navigator.language || 'en-IN';
+  try {
+    const r = await api('GET', `/api/emergency-numbers/locale/${locale}`);
+    document.getElementById('en-select').value = r.country_code;
+    loadEmergencyNumbers(r.country_code);
+  } catch(e) { loadEmergencyNumbers('IN'); }
+})();
+</script>
+</body>
+</html>

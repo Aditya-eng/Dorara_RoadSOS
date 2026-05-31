@@ -1,0 +1,23 @@
+# ROADSoS — Python dependencies
+# Install: pip install -r requirements.txt
+
+# ── Core framework ────────────────────────────────────────────────────────────
+fastapi==0.111.1
+uvicorn[standard]==0.30.1
+websockets==12.0
+python-multipart==0.0.9
+
+# ── Data / validation ─────────────────────────────────────────────────────────
+pydantic==2.7.4
+numpy==1.26.4
+
+# ── PDF generation (optional, graceful fallback to .txt if absent) ────────────
+reportlab==4.2.2
+
+# ── Voice recognition (optional, transcript mode works without this) ──────────
+SpeechRecognition==3.10.4
+# For offline voice recognition (optional heavy dependency):
+# vosk==0.3.45
+
+# ── Async file handling ───────────────────────────────────────────────────────
+aiofiles==23.2.1
